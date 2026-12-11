@@ -8,7 +8,7 @@ ENV PYTHONUNBUFFERED=1 \
 
 WORKDIR /app
 
-# OpenCV and YOLO system libraries (headless build, no GUI needed).
+# OpenCV and ONNX system libraries (headless build, no GUI needed).
 RUN apt-get update && apt-get install -y --no-install-recommends \
         libgl1 \
         libglib2.0-0 \
@@ -20,9 +20,6 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 # Backend code, ONNX model, severity model and knowledge PDFs.
 COPY Back/ ./
-
-# Optional built frontend (ignored at runtime unless SERVE_FRONTEND=1).
-COPY front/web/dist/ ./front/web/dist/
 
 RUN useradd --create-home --uid 1000 appuser \
     && chown -R appuser:appuser /app
