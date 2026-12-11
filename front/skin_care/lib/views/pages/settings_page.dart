@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:skin_care/modules/app_theme.dart';
-import 'package:skin_care/modules/app_config.dart';
-import 'package:flutter/services.dart';
 
+import '../../data/notifiers.dart';
+import '../../data/scan_repository.dart';
+import '../../modules/app_config.dart';
+import '../../modules/app_theme.dart';
+import '../../services/api_service.dart';
+import '../widgets/ui_kit.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
@@ -13,116 +16,96 @@ class SettingsPage extends StatefulWidget {
 }
 
 class _SettingsPageState extends State<SettingsPage> {
-  bool _darkMode = false;
-  bool _notifications = true;
-  bool _loading = true;
-  final bool _isGuest = true;
-  bool _showAdvanced = false;
+  final TextEditingController _urlController = TextEditingController();
+  final ScanRepository _repository = ScanRepository.instance;
 
-  final TextEditingController _apiUrlController = TextEditingController();
-  final TextEditingController _ollamaUrlController = TextEditingController();
+  ThemeMode _mode = AppTheme.themeMode.value;
+  bool _loading = true;
+  bool _testing = false;
 
   @override
   void initState() {
     super.initState();
-    _loadSettings();
+    _load();
   }
 
   @override
   void dispose() {
-    _apiUrlController.dispose();
-    _ollamaUrlController.dispose();
+    _urlController.dispose();
     super.dispose();
   }
 
-  Future<void> _loadSettings() async {
-    final prefs = await SharedPreferences.getInstance();
-
-    final dark = prefs.getBool('darkMode') ?? false;
-    final notify = prefs.getBool('notifications') ?? true;
-    final showAdv = prefs.getBool('showAdvanced') ?? false;
-
-    final apiBase = await AppConfig.getApiBaseUrl();
-    final ollamaBase = await AppConfig.getOllamaBaseUrl();
-
-
+  Future<void> _load() async {
+    final url = await AppConfig.apiBaseUrl();
+    if (!mounted) return;
     setState(() {
-      _darkMode = dark;
-      _notifications = notify;
-      _showAdvanced = showAdv;
-      _apiUrlController.text =
-          apiBase ?? 'https://secondly-unlidded-lennox.ngrok-free.dev';
-      _ollamaUrlController.text = ollamaBase ?? '';
+      _urlController.text = url;
+      _mode = AppTheme.themeMode.value;
       _loading = false;
     });
   }
 
-  Future<void> _setDarkMode(bool value) async {
-  final prefs = await SharedPreferences.getInstance();
-  await prefs.setBool('darkMode', value);
-
-  AppTheme.themeMode.value =
-      value ? ThemeMode.dark : ThemeMode.light;
-
-  SystemChrome.setSystemUIOverlayStyle(
-    SystemUiOverlayStyle(
-      statusBarIconBrightness:
-          value ? Brightness.light : Brightness.dark,
-      systemNavigationBarIconBrightness:
-          value ? Brightness.light : Brightness.dark,
-      systemNavigationBarColor:
-          value ? Colors.black : Colors.white,
-    ),
-  );
-
-  setState(() => _darkMode = value);
-}
-
-
-  Future<void> _setNotifications(bool value) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('notifications', value);
-    setState(() => _notifications = value);
+  void _showMessage(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
-  Future<void> _toggleAdvanced(bool value) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('showAdvanced', value);
-    setState(() => _showAdvanced = value);
-  }
-
-  String _normalizeBaseUrl(String url) {
-    var cleaned = url.trim();
-    if (cleaned.endsWith('/')) {
-      cleaned = cleaned.substring(0, cleaned.length - 1);
-    }
-    return cleaned;
-  }
-
-  Future<void> _saveApiUrl() async {
-    final raw = _apiUrlController.text.trim();
-    if (raw.isEmpty) return;
-
-    final normalized = _normalizeBaseUrl(raw);
-
+  Future<void> _saveUrl({bool quiet = false}) async {
+    final normalized = AppConfig.normalizeBaseUrl(_urlController.text);
     await AppConfig.setApiBaseUrl(normalized);
-
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('API saved: $normalized')),
+    setState(() => _urlController.text = normalized);
+    if (!quiet) _showMessage('Backend URL saved.');
+  }
+
+  Future<void> _testConnection() async {
+    setState(() => _testing = true);
+    await _saveUrl(quiet: true);
+    final ok = await ApiService.checkHealth();
+    if (!mounted) return;
+    setState(() => _testing = false);
+    _showMessage(
+      ok
+          ? 'Server is reachable and healthy.'
+          : 'Could not reach the server. Check the URL and your connection.',
     );
   }
 
-  Future<void> _saveOllamaUrl() async {
-    final raw = _ollamaUrlController.text.trim();
-    final finalUrl = raw.isEmpty ? null : _normalizeBaseUrl(raw);
-
-    await AppConfig.setOllamaBaseUrl(finalUrl);
-
+  Future<void> _setTheme(ThemeMode mode) async {
+    AppTheme.themeMode.value = mode;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(AppConfig.keyThemeMode, mode.name);
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Ollama saved (FastAPI proxy active)')),
+    setState(() => _mode = mode);
+  }
+
+  Future<void> _clearChats() async {
+    final confirmed = await showConfirmDialog(
+      context,
+      title: 'Clear all chats?',
+      message: 'This deletes every saved conversation on this device.',
+      confirmLabel: 'Clear',
     );
+    if (!confirmed) return;
+    await _repository.clearAllMessages();
+    _showMessage('All chats cleared.');
+  }
+
+  Future<void> _deleteAllScans() async {
+    final confirmed = await showConfirmDialog(
+      context,
+      title: 'Delete all scans?',
+      message: 'This removes every scan, image and chat from this device. '
+          'This cannot be undone.',
+      confirmLabel: 'Delete all',
+    );
+    if (!confirmed) return;
+    await _repository.clearAllScans();
+    activeScan.value = null;
+    scanRevision.value++;
+    _showMessage('All local scan data deleted.');
   }
 
   @override
@@ -130,286 +113,205 @@ class _SettingsPageState extends State<SettingsPage> {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
 
-    if (_loading) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      );
-    }
-
     return Scaffold(
-      backgroundColor: scheme.surface,
-      body: Stack(
-        children: [
-          Container(decoration: AppTheme.backgroundDecoration(context)),
-          Positioned(
-            top: -40,
-            right: -30,
-            child: _bubble(140, scheme.primary.withOpacity(0.15)),
-          ),
-          Positioned(
-            bottom: -70,
-            left: -50,
-            child: _bubble(200, scheme.secondary.withOpacity(0.12)),
-          ),
-          SafeArea(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+      appBar: AppBar(title: const Text('Settings')),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : ListView(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
               children: [
-                Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                SectionCard(
+                  title: 'Backend',
+                  icon: Icons.cloud_outlined,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Settings',
-                          style: textTheme.headlineMedium),
-                      IconButton(
-                        icon: Icon(Icons.close,
-                            color: scheme.onSurface),
-                        onPressed: () => Navigator.pop(context),
+                      TextField(
+                        controller: _urlController,
+                        keyboardType: TextInputType.url,
+                        autocorrect: false,
+                        decoration: const InputDecoration(
+                          labelText: 'API base URL',
+                          hintText: AppConfig.defaultApiBaseUrl,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'The default is the cloud API. Change it to a local '
+                        'address only for development.',
+                        style: textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurface.withValues(alpha: 0.6),
+                          height: 1.4,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: FilledButton(
+                              onPressed:
+                                  _testing ? null : () => _saveUrl(),
+                              child: const Text('Save'),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: OutlinedButton(
+                              onPressed: _testing ? null : _testConnection,
+                              child: _testing
+                                  ? const SizedBox(
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : const Text('Test'),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
                 ),
-                Expanded(
-                  child: ListView(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 16),
+                const SizedBox(height: 14),
+                SectionCard(
+                  title: 'Appearance',
+                  icon: Icons.brightness_6_outlined,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _sectionHeader(context, 'Appearance'),
-                      _glassTile(
-                        context,
-                        child: SwitchListTile(
-                          value: _darkMode,
-                          onChanged: _setDarkMode,
-                          title: Text('Dark mode',
-                              style: textTheme.titleMedium),
-                          subtitle: Text('Switch app appearance',
-                              style: textTheme.bodyMedium),
-                          secondary: Icon(Icons.dark_mode,
-                              color: scheme.primary),
+                      SegmentedButton<ThemeMode>(
+                        showSelectedIcon: false,
+                        segments: const [
+                          ButtonSegment(
+                            value: ThemeMode.system,
+                            label: Text('System'),
+                          ),
+                          ButtonSegment(
+                            value: ThemeMode.light,
+                            label: Text('Light'),
+                          ),
+                          ButtonSegment(
+                            value: ThemeMode.dark,
+                            label: Text('Dark'),
+                          ),
+                        ],
+                        selected: {_mode},
+                        onSelectionChanged: (values) =>
+                            _setTheme(values.first),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+                SectionCard(
+                  title: 'Local data',
+                  icon: Icons.storage_outlined,
+                  padding: const EdgeInsets.fromLTRB(6, 18, 6, 6),
+                  child: Column(
+                    children: [
+                      ListTile(
+                        leading: const Icon(Icons.forum_outlined),
+                        title: const Text('Clear all chats'),
+                        subtitle:
+                            const Text('Remove saved conversations only.'),
+                        onTap: _clearChats,
+                      ),
+                      ListTile(
+                        leading: Icon(
+                          Icons.delete_forever_outlined,
+                          color: scheme.error,
+                        ),
+                        title: Text(
+                          'Delete all scans',
+                          style: TextStyle(color: scheme.error),
+                        ),
+                        subtitle: const Text(
+                          'Remove scans, images and chats from this device.',
+                        ),
+                        onTap: _deleteAllScans,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+                SectionCard(
+                  title: 'About',
+                  icon: Icons.info_outline_rounded,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _AboutRow(
+                        label: 'App version',
+                        value: '1.0.0',
+                      ),
+                      const SizedBox(height: 8),
+                      _AboutRow(
+                        label: 'Default API',
+                        value: AppConfig.defaultApiBaseUrl,
+                      ),
+                      const SizedBox(height: 14),
+                      Text(
+                        'How it works',
+                        style: textTheme.titleSmall,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'A photo model marks visible skin conditions. A second '
+                        'model estimates severity. A language model writes the '
+                        'advice. All results are estimates.',
+                        style: textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurface.withValues(alpha: 0.7),
+                          height: 1.45,
                         ),
                       ),
-                      _sectionHeader(context, 'Notifications'),
-                      _glassTile(
-                        context,
-                        child: SwitchListTile(
-                          value: _notifications,
-                          onChanged: _setNotifications,
-                          title: Text('Notifications',
-                              style: textTheme.titleMedium),
-                          subtitle: Text('Tips and reminders',
-                              style: textTheme.bodyMedium),
-                          secondary: Icon(Icons.notifications,
-                              color: scheme.secondary),
-                        ),
+                      const SizedBox(height: 14),
+                      const DisclaimerCard(
+                        text: 'DermaScan is not a medical device. It does not '
+                            'diagnose disease. Always consult a licensed '
+                            'dermatologist for medical advice, diagnosis or '
+                            'treatment.',
                       ),
-                      _sectionHeader(context, 'Advanced'),
-                      _glassTile(
-                        context,
-                        child: SwitchListTile(
-                          value: _showAdvanced,
-                          onChanged: _toggleAdvanced,
-                          title: Text('Developer Mode',
-                              style: textTheme.titleMedium),
-                          subtitle: Text(
-                            _showAdvanced
-                                ? 'Backend URLs shown'
-                                : 'Enable dev settings',
-                            style: textTheme.bodyMedium,
-                          ),
-                          secondary: Icon(Icons.code,
-                              color: scheme.tertiary),
-                        ),
-                      ),
-                      if (_showAdvanced) ...[
-                        _glassTile(
-                          context,
-                          child: Padding(
-                            padding: const EdgeInsets.all(12),
-                            child: Column(
-                              crossAxisAlignment:
-                                  CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'FastAPI URL (Scan + Chat)',
-                                  style: textTheme.titleMedium,
-                                ),
-                                const SizedBox(height: 8),
-                                TextField(
-                                  controller: _apiUrlController,
-                                  decoration:
-                                      const InputDecoration(
-                                    hintText:
-                                        'https://secondly-unlidded-lennox.ngrok-free.dev',
-                                    border:
-                                        OutlineInputBorder(),
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                                Align(
-                                  alignment:
-                                      Alignment.centerRight,
-                                  child: ElevatedButton(
-                                    onPressed: _saveApiUrl,
-                                    child:
-                                        const Text('Save API'),
-                                  ),
-                                ),
-                                const SizedBox(height: 16),
-                                Text(
-                                  'Direct Ollama (Optional)',
-                                  style: textTheme.titleMedium,
-                                ),
-                                const SizedBox(height: 8),
-                                TextField(
-                                  controller:
-                                      _ollamaUrlController,
-                                  decoration:
-                                      const InputDecoration(
-                                    hintText:
-                                        'Empty = FastAPI proxy',
-                                    border:
-                                        OutlineInputBorder(),
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                                Align(
-                                  alignment:
-                                      Alignment.centerRight,
-                                  child: ElevatedButton(
-                                    onPressed:
-                                        _saveOllamaUrl,
-                                    child: const Text(
-                                        'Save Ollama'),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                      _sectionHeader(context, 'Account'),
-                      _glassTile(
-                        context,
-                        child: ListTile(
-                          leading: Icon(Icons.person,
-                              color: scheme.primary),
-                          title: Text(
-                            _isGuest ? 'Guest' : 'Account',
-                            style: textTheme.titleMedium,
-                          ),
-                          subtitle: Text(
-                            _isGuest
-                                ? 'Sign in for sync'
-                                : 'Manage profile',
-                            style: textTheme.bodyMedium,
-                          ),
-                          trailing: Icon(
-                            Icons.chevron_right,
-                            color: scheme.onSurface
-                                .withOpacity(0.5),
-                          ),
-                        ),
-                      ),
-                      _sectionHeader(context, 'Data'),
-                      _glassTile(
-                        context,
-                        child: ListTile(
-                          leading: Icon(Icons.restore,
-                              color: scheme.error),
-                          title: Text('Reset Data',
-                              style: textTheme.titleMedium),
-                          subtitle: Text('Clear preferences',
-                              style: textTheme.bodyMedium),
-                          onTap: () =>
-                              _showResetDialog(context),
-                        ),
-                      ),
-                      const SizedBox(height: 32),
                     ],
                   ),
                 ),
               ],
             ),
+    );
+  }
+}
+
+class _AboutRow extends StatelessWidget {
+  final String label;
+  final String value;
+
+  const _AboutRow({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 104,
+          child: Text(
+            label,
+            style: textTheme.bodySmall?.copyWith(
+              color: scheme.onSurface.withValues(alpha: 0.6),
+            ),
           ),
-        ],
-      ),
-    );
-  }
-
-  Widget _sectionHeader(BuildContext context, String title) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 28, 4, 8),
-      child: Text(
-        title,
-        style: Theme.of(context)
-            .textTheme
-            .titleSmall
-            ?.copyWith(fontWeight: FontWeight.bold),
-      ),
-    );
-  }
-
-  Widget _glassTile(BuildContext context,
-      {required Widget child}) {
-    return Container(
-      margin: const EdgeInsets.symmetric(vertical: 6),
-      decoration: AppTheme.glassCardDecoration(context),
-      child: child,
-    );
-  }
-
-  Widget _bubble(double size, Color color) {
-    return Container(
-      width: size,
-      height: size,
-      decoration:
-          BoxDecoration(shape: BoxShape.circle, color: color),
-    );
-  }
-
-  void _showResetDialog(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: const Text('Reset Data'),
-        content:
-            const Text('This will remove profile info, scans, and preferences stored on this device.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
+        ),
+        Expanded(
+          child: Text(
+            value,
+            style: textTheme.bodySmall,
           ),
-          TextButton(
-            onPressed: () async {
-              final prefs = await SharedPreferences.getInstance();
-
-              // Profile data
-              await prefs.remove('profile_name');
-              await prefs.remove('profile_skin_type');
-              await prefs.remove('profile_avatar');
-              await prefs.remove('profile_joined');
-              await prefs.remove('profile_improvement');
-              await prefs.remove('profile_preferences');
-
-              // Scan-related data
-              await prefs.remove('scan_count');
-              await prefs.remove('avg_severity');
-              await prefs.remove('last_scan_ts');
-
-              if (!mounted) return;
-
-              Navigator.pop(context);
-
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('User data cleared')),
-              );
-            },
-            child: const Text('Reset'),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

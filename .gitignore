@@ -1,0 +1,26 @@
+# Deployment & local ignores
+**/node_modules/
+front/skin_care/.dart_tool/
+front/skin_care/build/
+.freebuff/
+*.DS_Store
+**/__pycache__/
+*.pyc
+.env
+**/.env
+!.env.example
+**/.env.example
+.cache/
+*.cache
+Back/chroma_db/
+Back/venv/
+Back/.venv/
+front/web/dist/
+# Model weights are build inputs, not source. Re-add with force when shipping:
+#   git add -f Back/models/skin_trained.onnx Back/models/severity_model_v1.pkl
+*.onnx
+*.pt
+*.pth
+*.bin
+*.sqlite3
+!Back/models/*.pkl

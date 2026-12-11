@@ -13,28 +13,42 @@ class SeverityAnalyzer:
     RARE_CLASSES = [2, 4, 6, 7, 8] 
     CLASS_MAP = {0: "acne", 1: "blackheads", 2: "dark_spots", 3: "dry_skin", 4: "enlarged_pores", 5: "eyebags", 6: "oily_skin", 7: "skin_redness", 8: "whiteheads", 9: "wrinkles"}
 
+    LABEL_TO_ID = {v: k for k, v in CLASS_MAP.items()}
+
     def __init__(self, model_path: str):
         self.model = joblib.load(model_path)
         if isinstance(self.model, list):
             raise TypeError("Model loaded as list. Please check your .pkl file.")
 
-    def calculate_score(self, yolo_result):
-        boxes = yolo_result.boxes
-        if boxes is None or len(boxes) == 0:
+    def calculate_score(self, detections, image_shape):
+        if not detections:
+            return {"score": 0.0, "conditions": []}
+
+        cls_ids = []
+        confs = []
+        total_area = 0.0
+        h, w = image_shape
+        area_norm = float(h * w) if h and w else 1.0
+
+        for d in detections:
+            cid = self.LABEL_TO_ID.get(d["label"])
+            if cid is None:
+                continue
+            cls_ids.append(cid)
+            confs.append(float(d["confidence"]))
+            x1, y1, x2, y2 = d["bbox"]
+            area = max(0.0, (x2 - x1) * (y2 - y1)) / area_norm
+            total_area += area
+
+        if not cls_ids:
             return {"score": 0.0, "conditions": []}
 
         # 1. Basic Stats
-        cls_ids = boxes.cls.cpu().numpy().astype(int)
-        confs = boxes.conf.cpu().numpy()
-        xywh = boxes.xywh.cpu().numpy()
-        img_h, img_w = yolo_result.orig_shape
+        cls_arr = np.array(cls_ids, dtype=int)
+        conf_arr = np.array(confs, dtype=float)
+        max_conf = float(conf_arr.max())
+        mean_conf = float(conf_arr.mean())
 
-        max_conf = float(confs.max())
-        mean_conf = float(confs.mean())
-        
-        # Calculate Total Area 
-        total_area = float(((xywh[:, 2] * xywh[:, 3]) / (img_h * img_w)).sum())
-        
         # Prepare Feature Data for the ML Model
         data = {
             'num_detections': len(cls_ids),
@@ -45,23 +59,19 @@ class SeverityAnalyzer:
             'rare_class_count': sum(1 for c in cls_ids if c in self.RARE_CLASSES)
         }
         for i in range(10):
-            data[f'class_{i}_count'] = float(np.sum(cls_ids == i))
+            data[f'class_{i}_count'] = float(np.sum(cls_arr == i))
 
         X = pd.DataFrame([data])[self.FEATURE_NAMES]
         base_ml_score = float(self.model.predict(X)[0])
 
-
         conf_signal = np.sqrt(max_conf) * 50
-
         area_signal = min(total_area * 100, 25)
-
- 
         model_signal = base_ml_score * 2.5
 
         # Combine and Apply Weighting
         final_score = conf_signal + area_signal + model_signal
 
-        #  Final Polish
+        # Final Polish
         if max_conf > 0.5 and total_area > 0.1:
             final_score = max(final_score, 50.0)
 

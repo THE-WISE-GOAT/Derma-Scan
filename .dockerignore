@@ -1,0 +1,13 @@
+.git
+.gitignore
+.freebuff
+.DS_Store
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+front/web/node_modules
+front/skin_care/.dart_tool
+front/skin_care/build
+Back/.env
+Back/venv
+Back/.venv
