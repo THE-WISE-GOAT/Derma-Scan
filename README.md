@@ -176,3 +176,5 @@ docker run -p 7860:7860 -e LLM_API_KEY=your_key derma-scan
 
 Set `PORT` to change the port. If a built Flutter web app exists at
 `front/skin_care/build/web`, the container serves it at `/`.
+
+deploy test 
