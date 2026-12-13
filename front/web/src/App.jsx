@@ -166,6 +166,9 @@ function App() {
   const [result, setResult] = useState(null);
   const [showAnnotated, setShowAnnotated] = useState(true);
   const [cameraOpen, setCameraOpen] = useState(false);
+  const [facingMode, setFacingMode] = useState('environment');
+  const [cameraCount, setCameraCount] = useState(1);
+  const [cameraBusy, setCameraBusy] = useState(false);
   const [dragActive, setDragActive] = useState(false);
 
   const [history, setHistory] = useState([]);
@@ -217,33 +220,69 @@ function App() {
   useEffect(() => {
     if (!cameraOpen) return undefined;
     let cancelled = false;
+    let localStream = null;
     (async () => {
+      setCameraBusy(true);
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: 'environment' },
-          audio: false,
-        });
+        let stream;
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: facingMode } },
+            audio: false,
+          });
+        } catch (err) {
+          // Some devices have one camera, or ignore facingMode.
+          if (
+            err?.name === 'OverconstrainedError' ||
+            err?.name === 'NotFoundError'
+          ) {
+            stream = await navigator.mediaDevices.getUserMedia({
+              video: true,
+              audio: false,
+            });
+          } else {
+            throw err;
+          }
+        }
+        localStream = stream;
         if (cancelled) {
           stream.getTracks().forEach((track) => track.stop());
           return;
         }
         streamRef.current = stream;
         if (videoRef.current) videoRef.current.srcObject = stream;
+        try {
+          const devices = await navigator.mediaDevices.enumerateDevices();
+          const cams = devices.filter((item) => item.kind === 'videoinput');
+          if (!cancelled && cams.length > 0) setCameraCount(cams.length);
+        } catch {
+          // Counting cameras is optional. Keep the stream.
+        }
       } catch {
+        if (cancelled) return;
         setError(
           'Could not open the camera. Allow camera access in your browser and try again.',
         );
         setCameraOpen(false);
+      } finally {
+        if (!cancelled) setCameraBusy(false);
       }
     })();
     return () => {
       cancelled = true;
-      if (streamRef.current) {
-        streamRef.current.getTracks().forEach((track) => track.stop());
-        streamRef.current = null;
+      if (localStream) {
+        localStream.getTracks().forEach((track) => track.stop());
       }
+      if (streamRef.current === localStream) streamRef.current = null;
+      if (videoRef.current) videoRef.current.srcObject = null;
     };
-  }, [cameraOpen]);
+  }, [cameraOpen, facingMode]);
+
+  function flipCamera() {
+    setFacingMode((current) =>
+      current === 'environment' ? 'user' : 'environment',
+    );
+  }
 
   useEffect(() => {
     if (tab !== 'chat') return;
@@ -656,23 +695,55 @@ function App() {
 
                     {cameraOpen && (
                       <div className="camera-box">
-                        <video ref={videoRef} autoPlay playsInline muted />
+                        <video
+                          ref={videoRef}
+                          className={facingMode === 'user' ? 'mirrored' : ''}
+                          autoPlay
+                          playsInline
+                          muted
+                        />
+                        <p className="camera-hint muted small">
+                          {cameraBusy
+                            ? 'Starting camera...'
+                            : facingMode === 'user'
+                              ? 'Front camera (selfie)'
+                              : 'Back camera'}
+                        </p>
                         <div className="row" style={{ marginTop: 10 }}>
                           <button
                             type="button"
                             className="btn btn-primary"
                             onClick={capturePhoto}
+                            disabled={cameraBusy}
                           >
                             Capture
                           </button>
                           <button
                             type="button"
                             className="btn btn-secondary"
+                            onClick={flipCamera}
+                            disabled={cameraBusy || cameraCount < 2}
+                            title={
+                              cameraCount < 2
+                                ? 'This device has one camera'
+                                : 'Switch between front and back camera'
+                            }
+                          >
+                            Flip camera
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-ghost"
                             onClick={() => setCameraOpen(false)}
                           >
                             Cancel
                           </button>
                         </div>
+                        {cameraCount < 2 && (
+                          <p className="camera-hint muted small">
+                            This device has one camera, so it cannot switch.
+                          </p>
+                        )}
                       </div>
                     )}
 

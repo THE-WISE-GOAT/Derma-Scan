@@ -646,8 +646,20 @@ h3 {
 .camera-box video {
   display: block;
   width: 100%;
+  max-height: 60vh;
+  object-fit: cover;
   border-radius: 10px;
   background: #000;
+}
+
+/* Mirror only the front camera preview. Captures stay unmirrored. */
+.camera-box video.mirrored {
+  transform: scaleX(-1);
+}
+
+.camera-hint {
+  margin-top: 8px;
+  text-align: center;
 }
 
 .privacy-note {
