@@ -140,11 +140,9 @@ export function loadTheme() {
     const saved = localStorage.getItem(THEME_KEY);
     if (saved === 'light' || saved === 'dark') return saved;
   } catch {
-    // Fall back to the device setting.
+    // Fall back to the app's dark teal theme.
   }
-  return window.matchMedia?.('(prefers-color-scheme: dark)').matches
-    ? 'dark'
-    : 'light';
+  return 'dark';
 }
 
 export function saveTheme(theme) {

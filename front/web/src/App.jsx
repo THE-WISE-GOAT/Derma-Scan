@@ -494,7 +494,7 @@ function App() {
           >
             <span className="brand-mark">D</span>
             <span className="brand-text">
-              DermaScan
+              <span className="brand-name">DermaScan AI</span>
               <small>Skin screening aid</small>
             </span>
           </button>
@@ -600,34 +600,38 @@ function App() {
                     <div
                       className={`dropzone${dragActive ? ' active' : ''}${
                         loading ? ' busy' : ''
-                      }`}
+                      }${imageUrl ? ' has-image' : ''}`}
                       onDragOver={(event) => {
                         event.preventDefault();
                         setDragActive(true);
                       }}
                       onDragLeave={() => setDragActive(false)}
                       onDrop={onDrop}
-                      onClick={() => fileInputRef.current?.click()}
-                      role="button"
-                      tabIndex={0}
-                      onKeyDown={(event) => {
-                        if (event.key === 'Enter' || event.key === ' ') {
-                          event.preventDefault();
-                          fileInputRef.current?.click();
-                        }
-                      }}
                     >
                       {imageUrl ? (
-                        <img src={imageUrl} alt="Selected skin" />
+                        <div className="selected-photo">
+                          <img src={imageUrl} alt="Selected skin photo preview" />
+                        </div>
                       ) : (
                         <>
                           <div className="dropzone-icon" aria-hidden="true">
-                            +
+                            <svg
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="1.8"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            >
+                              <path d="M12 16V4" />
+                              <path d="m7 9 5-5 5 5" />
+                              <path d="M20 16.5v2A1.5 1.5 0 0 1 18.5 20h-13A1.5 1.5 0 0 1 4 18.5v-2" />
+                            </svg>
                           </div>
-                          <strong>Drop a photo here</strong>
+                          <strong>Tap to upload or take a photo</strong>
                           <p className="muted small">
-                            or click to choose from your device. JPG or PNG, up
-                            to 10 MB.
+                            Or drop a photo here on desktop. JPG or PNG, up to
+                            10 MB.
                           </p>
                         </>
                       )}
@@ -637,38 +641,52 @@ function App() {
                       type="file"
                       accept="image/*"
                       className="visually-hidden"
-                      onChange={(event) => handleFile(event.target.files?.[0])}
+                      onChange={(event) => {
+                        handleFile(event.target.files?.[0]);
+                        event.target.value = '';
+                      }}
                     />
 
-                    <div className="row action-row">
-                      <button
-                        type="button"
-                        className="btn btn-secondary"
-                        onClick={() => fileInputRef.current?.click()}
-                        disabled={loading}
-                      >
-                        Gallery
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-secondary"
-                        onClick={() => setCameraOpen((value) => !value)}
-                        disabled={loading}
-                      >
-                        {cameraOpen ? 'Close camera' : 'Use webcam'}
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-primary"
-                        onClick={runAnalysis}
-                        disabled={!imageFile || loading}
-                      >
-                        {loading
-                          ? 'Analyzing...'
-                          : imageFile
-                            ? 'Analyze photo'
-                            : 'Add a photo'}
-                      </button>
+                    <div className="scan-actions">
+                      {imageFile ? (
+                        <>
+                          <button
+                            type="button"
+                            className="btn btn-primary scan-primary"
+                            onClick={runAnalysis}
+                            disabled={loading}
+                          >
+                            {loading ? 'Analyzing...' : 'Analyze Photo'}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-secondary"
+                            onClick={resetScan}
+                            disabled={loading}
+                          >
+                            Remove / retake
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            className="btn btn-primary scan-primary"
+                            onClick={() => fileInputRef.current?.click()}
+                            disabled={loading}
+                          >
+                            Take or Choose Photo
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-ghost camera-trigger"
+                            onClick={() => setCameraOpen((value) => !value)}
+                            disabled={loading}
+                          >
+                            {cameraOpen ? 'Close camera' : 'Use camera instead'}
+                          </button>
+                        </>
+                      )}
                     </div>
 
                     {cameraOpen && (
@@ -732,11 +750,65 @@ function App() {
                   onOpen={() => setDrawerOpen(true)}
                 />
                 <article className="card aside-card">
-                  <h3>Photo tips</h3>
+                  <h3 className="tips-heading">
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M9 18h6" />
+                      <path d="M10 22h4" />
+                      <path d="M8.2 14.5A7 7 0 1 1 15.8 14.5c-.9.7-1.3 1.5-1.5 2.5h-4.6c-.2-1-.6-1.8-1.5-2.5Z" />
+                    </svg>
+                    Photo tips
+                  </h3>
                   <ul className="tip-list">
-                    <li>Good lighting: face a window or use soft light.</li>
-                    <li>Close-up: fill the frame with the skin area.</li>
-                    <li>No filters, makeup or heavy shadows.</li>
+                    <li>
+                      <svg
+                        viewBox="0 0 20 20"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="m4 10 4 4 8-8" />
+                      </svg>
+                      <span>Good lighting: face a window or use soft light.</span>
+                    </li>
+                    <li>
+                      <svg
+                        viewBox="0 0 20 20"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="m4 10 4 4 8-8" />
+                      </svg>
+                      <span>Close-up: fill the frame with the skin area.</span>
+                    </li>
+                    <li>
+                      <svg
+                        viewBox="0 0 20 20"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="m4 10 4 4 8-8" />
+                      </svg>
+                      <span>No filters, makeup or heavy shadows.</span>
+                    </li>
                   </ul>
                 </article>
                 <article className="card aside-card">
@@ -913,9 +985,30 @@ function App() {
       </main>
 
       <footer className="site-footer">
-        <div className="container">
-          DermaScan is a screening aid, not a medical diagnosis. Always consult a
-          licensed dermatologist.
+        <div className="container footer-inner">
+          <p>
+            DermaScan is a screening aid, not a medical diagnosis. Always consult
+            a licensed dermatologist.
+          </p>
+          <a
+            className="app-download-link"
+            href="https://github.com/THE-WISE-GOAT/Derma-Scan/releases/latest/download/DermaScan.AI.apk"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M12 3v12" />
+              <path d="m7 10 5 5 5-5" />
+              <path d="M5 20h14" />
+            </svg>
+            <span>Get the Android app</span>
+          </a>
         </div>
       </footer>
 
