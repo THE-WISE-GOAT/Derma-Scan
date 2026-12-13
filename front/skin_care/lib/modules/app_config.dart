@@ -2,19 +2,33 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// App settings that survive restarts.
 ///
-/// The backend URL defaults to the cloud API and can be changed in Settings
-/// for local development.
+/// The build-time value comes from `--dart-define=API_BASE_URL=...`.
+/// A saved value in Settings wins over it. The cloud API is the last fallback.
 class AppConfig {
   AppConfig._();
 
-  static const String defaultApiBaseUrl = 'https://derma-scan.anupguragain.com.np';
+  static const String _envApiBaseUrl = String.fromEnvironment('API_BASE_URL');
+
+  /// Current cloud backend (FastAPI on Render).
+  static const String cloudApiBaseUrl = 'https://derma-scan-ym9z.onrender.com';
+
+  static const String defaultApiBaseUrl =
+      _envApiBaseUrl == '' ? cloudApiBaseUrl : _envApiBaseUrl;
+
   static const String keyApiBaseUrl = 'apiBaseUrl';
   static const String keyThemeMode = 'themeMode';
   static const String keyDisclaimerAccepted = 'disclaimerAcceptedV1';
 
+  /// A health check can be slow when the free host wakes up.
+  static const Duration healthTimeout = Duration(seconds: 45);
+
   static Future<String> apiBaseUrl() async {
     final prefs = await SharedPreferences.getInstance();
-    return normalizeBaseUrl(prefs.getString(keyApiBaseUrl) ?? defaultApiBaseUrl);
+    final saved = prefs.getString(keyApiBaseUrl);
+    if (saved != null && saved.trim().isNotEmpty) {
+      return normalizeBaseUrl(saved);
+    }
+    return normalizeBaseUrl(defaultApiBaseUrl);
   }
 
   static Future<void> setApiBaseUrl(String? value) async {
