@@ -1,7 +1,9 @@
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 
 import '../../data/notifiers.dart';
+import '../../data/profile_store.dart';
 import '../../data/scan_repository.dart';
 import '../../models/chat_message.dart';
 import '../../models/scan_record.dart';
@@ -84,6 +86,17 @@ class _ChatPageState extends State<ChatPage> {
       'medicine. Tell the user to see a dermatologist when the problem is '
       'serious or does not improve.',
     );
+    final profileContext = ProfileStore.profile.value.promptContext;
+    if (profileContext.isNotEmpty) {
+      buffer
+        ..writeln()
+        ..writeln('The user shared this skin profile:')
+        ..writeln(profileContext)
+        ..writeln(
+          'Use the profile for general advice only. Never diagnose or '
+          'prescribe medicine.',
+        );
+    }
     final scan = _scan;
     if (scan != null) {
       buffer
