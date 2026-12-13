@@ -7,7 +7,9 @@ import 'package:sqflite/sqflite.dart';
 
 import '../models/analyze_result.dart';
 import '../models/chat_message.dart';
+import '../models/daily_log.dart';
 import '../models/scan_record.dart';
+import '../modules/formatters.dart';
 import 'app_database.dart';
 
 class ScanStats {
@@ -83,6 +85,7 @@ class ScanRepository {
     required AnalyzeResult result,
     Uint8List? originalBytes,
     String? originalFileName,
+    String notes = '',
   }) async {
     final db = await _db;
     final record = ScanRecord(
@@ -94,6 +97,7 @@ class ScanRepository {
       detections: result.detections,
       recommendations: result.recommendations,
       disclaimer: result.disclaimer,
+      notes: notes,
     );
 
     final id = await db.insert('scans', record.toMap());
@@ -139,8 +143,11 @@ class ScanRepository {
 
     final trimmed = query.trim();
     if (trimmed.isNotEmpty) {
-      where.add('(conditions LIKE ? OR recommendations_json LIKE ?)');
+      where.add(
+        '(conditions LIKE ? OR recommendations_json LIKE ? OR notes LIKE ?)',
+      );
       args
+        ..add('%$trimmed%')
         ..add('%$trimmed%')
         ..add('%$trimmed%');
     }
@@ -161,11 +168,45 @@ class ScanRepository {
     return rows.map(ScanRecord.fromMap).toList();
   }
 
+  Future<List<ScanRecord>> listScansForDay(DateTime day) async {
+    final db = await _db;
+    final start = DateTime(day.year, day.month, day.day);
+    final end = start.add(const Duration(days: 1));
+    final rows = await db.query(
+      'scans',
+      where: 'created_at >= ? AND created_at < ?',
+      whereArgs: [start.millisecondsSinceEpoch, end.millisecondsSinceEpoch],
+      orderBy: 'created_at DESC',
+    );
+    return rows.map(ScanRecord.fromMap).toList();
+  }
+
   Future<ScanRecord?> getScan(int id) async {
     final db = await _db;
     final rows = await db.query('scans', where: 'id = ?', whereArgs: [id]);
     if (rows.isEmpty) return null;
     return ScanRecord.fromMap(rows.first);
+  }
+
+  Future<ScanRecord?> getLatestScan() async {
+    final db = await _db;
+    final rows = await db.query(
+      'scans',
+      orderBy: 'created_at DESC',
+      limit: 1,
+    );
+    if (rows.isEmpty) return null;
+    return ScanRecord.fromMap(rows.first);
+  }
+
+  Future<void> updateNotes(int id, String notes) async {
+    final db = await _db;
+    await db.update(
+      'scans',
+      {'notes': notes.trim()},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
   }
 
   Future<void> deleteScan(int id) async {
@@ -197,6 +238,54 @@ class ScanRepository {
       previous: total > 1 ? scans[1].severity : null,
       uncertainCount: scans.where((scan) => scan.isUncertain).length,
     );
+  }
+
+  // ------------------------------------------------------------------
+  // Daily check-ins
+  // ------------------------------------------------------------------
+  Future<Map<String, DailyLog>> loadDailyLogs() async {
+    final db = await _db;
+    final rows = await db.query('daily_logs', orderBy: 'date DESC');
+    return {
+      for (final row in rows)
+        (row['date'] ?? '').toString(): DailyLog.fromMap(row),
+    };
+  }
+
+  Future<DailyLog?> loadDailyLog(DateTime day) async {
+    final db = await _db;
+    final key = dateKey(day);
+    final rows = await db.query(
+      'daily_logs',
+      where: 'date = ?',
+      whereArgs: [key],
+    );
+    if (rows.isEmpty) return null;
+    return DailyLog.fromMap(rows.first);
+  }
+
+  Future<DailyLog> saveDailyLog({
+    required DateTime day,
+    required String note,
+    required int feeling,
+  }) async {
+    final db = await _db;
+    final log = DailyLog(
+      date: dateKey(day),
+      note: note.trim(),
+      feeling: feeling,
+      updatedAt: DateTime.now(),
+    );
+    if (log.isEmpty) {
+      await db.delete('daily_logs', where: 'date = ?', whereArgs: [log.date]);
+      return log;
+    }
+    await db.insert(
+      'daily_logs',
+      log.toMap(),
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+    return log;
   }
 
   // ------------------------------------------------------------------

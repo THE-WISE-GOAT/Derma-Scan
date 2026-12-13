@@ -13,6 +13,7 @@ class ScanRecord {
   final List<Detection> detections;
   final Recommendations recommendations;
   final String disclaimer;
+  final String notes;
   final String? originalImagePath;
   final String? annotatedImagePath;
 
@@ -26,6 +27,7 @@ class ScanRecord {
     required this.detections,
     required this.recommendations,
     required this.disclaimer,
+    this.notes = '',
     this.originalImagePath,
     this.annotatedImagePath,
   });
@@ -49,6 +51,7 @@ class ScanRecord {
 
   ScanRecord copyWith({
     int? id,
+    String? notes,
     String? originalImagePath,
     String? annotatedImagePath,
   }) {
@@ -62,6 +65,7 @@ class ScanRecord {
       detections: detections,
       recommendations: recommendations,
       disclaimer: disclaimer,
+      notes: notes ?? this.notes,
       originalImagePath: originalImagePath ?? this.originalImagePath,
       annotatedImagePath: annotatedImagePath ?? this.annotatedImagePath,
     );
@@ -96,6 +100,7 @@ class ScanRecord {
         ),
         'recommendations_json': jsonEncode(recommendations.toJson()),
         'disclaimer': disclaimer,
+        'notes': notes,
         'original_image_path': originalImagePath,
         'annotated_image_path': annotatedImagePath,
       };
@@ -144,6 +149,7 @@ class ScanRecord {
         decodeMap(map['recommendations_json']),
       ),
       disclaimer: (map['disclaimer'] ?? '').toString(),
+      notes: (map['notes'] ?? '').toString(),
       originalImagePath: map['original_image_path'] as String?,
       annotatedImagePath: map['annotated_image_path'] as String?,
     );
