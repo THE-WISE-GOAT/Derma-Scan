@@ -2,26 +2,26 @@ const rawBase = import.meta.env.VITE_API_BASE || '';
 export const API_BASE = rawBase.replace(/\/+$/, '');
 
 const HEALTH_SLOW_MS = 3000;
-const REQUEST_TIMEOUT_MS = 60000;
+const REQUEST_TIMEOUT_MS = 90000;
+const HEALTH_TIMEOUT_MS = 45000;
 
 let wakingUp = false;
-let finishWakeup = null;
+let wakeupListeners = [];
 
 export function isWakingUp() {
   return wakingUp;
 }
 
 export function onWakeupChange(listener) {
-  if (finishWakeup) finishWakeup.push(listener);
-  else finishWakeup = [listener];
+  wakeupListeners = [...wakeupListeners, listener];
   return () => {
-    if (finishWakeup) finishWakeup = finishWakeup.filter((item) => item !== listener);
+    wakeupListeners = wakeupListeners.filter((item) => item !== listener);
   };
 }
 
 function setWakingUp(value) {
   wakingUp = value;
-  if (finishWakeup) finishWakeup.forEach((listener) => listener(value));
+  wakeupListeners.forEach((listener) => listener(value));
 }
 
 function buildUrl(path) {
@@ -44,7 +44,7 @@ async function request(path, options = {}) {
         const body = await res.json();
         if (body && body.detail) message = body.detail;
         else if (body && body.message) message = body.message;
-      } catch (_) {
+      } catch {
         // Keep the default message.
       }
       throw new Error(message);
@@ -60,16 +60,35 @@ async function request(path, options = {}) {
   }
 }
 
+export async function fetchHealth() {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), HEALTH_TIMEOUT_MS);
+  try {
+    const res = await fetch(buildUrl('/health'), {
+      method: 'GET',
+      cache: 'no-store',
+      signal: controller.signal,
+    });
+    if (!res.ok) return { reachable: false };
+    const data = await res.json();
+    return { reachable: true, ...data };
+  } catch {
+    return { reachable: false };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function checkHealth() {
   let slowTimer = null;
   if (!wakingUp) {
     slowTimer = setTimeout(() => setWakingUp(true), HEALTH_SLOW_MS);
   }
   try {
-    const res = await fetch(buildUrl('/health'), { method: 'GET' });
+    const health = await fetchHealth();
     if (slowTimer) clearTimeout(slowTimer);
-    if (res.ok) setWakingUp(false);
-    return res.ok;
+    setWakingUp(false);
+    return health.reachable;
   } catch {
     if (slowTimer) clearTimeout(slowTimer);
     return false;
@@ -77,7 +96,6 @@ export async function checkHealth() {
 }
 
 async function waitForServer(onStatus) {
-  if (onStatus) onStatus('waking');
   const ok = await checkHealth();
   if (ok) {
     if (onStatus) onStatus('ready');
