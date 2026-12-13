@@ -1,10 +1,13 @@
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
 import '../data/notifiers.dart';
 import '../modules/app_config.dart';
 import 'pages/chat_page.dart';
 import 'pages/history_page.dart';
+import 'pages/home_page.dart';
 import 'pages/onboarding_page.dart';
+import 'pages/profile_page.dart';
 import 'pages/scan_page.dart';
 
 class WidgetTree extends StatefulWidget {
@@ -44,9 +47,11 @@ class _WidgetTreeState extends State<WidgetTree> {
           body: IndexedStack(
             index: index,
             children: const [
+              HomePage(),
               ScanPage(),
-              ChatPage(),
               HistoryPage(),
+              ChatPage(),
+              ProfilePage(),
             ],
           ),
           bottomNavigationBar: NavigationBar(
@@ -54,9 +59,19 @@ class _WidgetTreeState extends State<WidgetTree> {
             onDestinationSelected: (value) => selectedTab.value = value,
             destinations: const [
               NavigationDestination(
+                icon: Icon(Icons.home_outlined),
+                selectedIcon: Icon(Icons.home_rounded),
+                label: 'Home',
+              ),
+              NavigationDestination(
                 icon: Icon(Icons.center_focus_strong_outlined),
                 selectedIcon: Icon(Icons.center_focus_strong),
                 label: 'Scan',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.calendar_month_outlined),
+                selectedIcon: Icon(Icons.calendar_month_rounded),
+                label: 'History',
               ),
               NavigationDestination(
                 icon: Icon(Icons.forum_outlined),
@@ -64,9 +79,9 @@ class _WidgetTreeState extends State<WidgetTree> {
                 label: 'Chat',
               ),
               NavigationDestination(
-                icon: Icon(Icons.history_outlined),
-                selectedIcon: Icon(Icons.history),
-                label: 'History',
+                icon: Icon(Icons.person_outline_rounded),
+                selectedIcon: Icon(Icons.person_rounded),
+                label: 'Profile',
               ),
             ],
           ),
