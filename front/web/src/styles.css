@@ -1838,12 +1838,6 @@ h3 {
   display: block;
 }
 
-.health-card.offline {
-  border-color: var(--danger-border);
-  background: var(--danger-soft);
-  color: var(--danger);
-}
-
 .health-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1890,26 +1884,28 @@ h3 {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  flex: 0 0 auto;
-  min-height: 40px;
-  padding: 0 13px;
-  border: 1px solid var(--border-strong);
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--teal-text);
-  font-weight: 650;
+  gap: 6px;
+  flex: 0 1 auto;
+  max-width: 100%;
+  min-height: 32px;
+  padding: 4px 6px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--text-soft);
+  font-size: 0.78rem;
+  font-weight: 550;
   text-decoration: none;
 }
 
 .app-download-link:hover {
-  border-color: var(--teal);
   background: var(--surface-2);
+  color: var(--teal-text);
 }
 
 .app-download-link svg {
-  width: 17px;
-  height: 17px;
+  width: 15px;
+  height: 15px;
+  flex: 0 0 auto;
 }
 
 @keyframes slide-in {

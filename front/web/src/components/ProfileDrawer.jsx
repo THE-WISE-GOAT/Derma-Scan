@@ -38,7 +38,8 @@ export default function ProfileDrawer({
 
   if (!open) return null;
 
-  const reachable = health?.reachable;
+  const reachable = health?.reachable === true;
+  const unavailable = health?.reachable === false;
   const hasProfile =
     draft.skinType ||
     draft.concerns.length > 0 ||
@@ -204,20 +205,24 @@ export default function ProfileDrawer({
               </button>
             </div>
 
-            <div className={`health-card ${reachable ? 'ok' : 'offline'}`}>
-              <span className={`status-dot ${reachable ? 'ok' : 'offline'}`} />
+            <div className={`health-card ${reachable ? 'ok' : ''}`}>
+              <span className={`status-dot ${reachable ? 'ok' : 'idle'}`} />
               <div>
                 <strong>
                   {healthLoading
                     ? 'Checking the server...'
                     : reachable
                       ? `Server ${health.status || 'ok'}`
-                      : 'Server not reachable'}
+                      : unavailable
+                        ? 'Health status not confirmed'
+                        : 'Status not checked'}
                 </strong>
                 <span className="muted small">
                   {reachable
                     ? 'The API answered the health check.'
-                    : 'The free host may be sleeping, or the network is down.'}
+                    : unavailable
+                      ? 'A health-check timeout does not determine whether scans or chat are available.'
+                      : 'Use Refresh to check the health endpoint. Scans and chat work independently.'}
                 </span>
               </div>
             </div>

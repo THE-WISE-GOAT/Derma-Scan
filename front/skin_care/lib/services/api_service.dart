@@ -50,7 +50,7 @@ class HealthInfo {
   });
 
   String get summary {
-    if (!reachable) return 'Server not reachable';
+    if (!reachable) return 'Health status could not be confirmed';
     final models = <String>[
       if (detector) 'detector',
       if (severityModel) 'severity',

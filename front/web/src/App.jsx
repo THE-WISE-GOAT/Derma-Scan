@@ -2,9 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import {
   analyzeImage,
-  checkHealth,
   fetchHealth,
-  onWakeupChange,
   sendChat,
 } from './api.js';
 import {
@@ -179,10 +177,7 @@ function App() {
   const [chatError, setChatError] = useState(null);
 
   const [health, setHealth] = useState({ reachable: null });
-  const [healthLoading, setHealthLoading] = useState(true);
-  const [, setHealthOk] = useState(null);
-  const [wakingUp, setWakingUp] = useState(false);
-  const [serverStatus, setServerStatus] = useState(null);
+  const [healthLoading, setHealthLoading] = useState(false);
 
   const videoRef = useRef(null);
   const streamRef = useRef(null);
@@ -196,25 +191,16 @@ function App() {
 
   useEffect(() => {
     setHistory(loadScans());
-    checkHealth().then(setHealthOk);
-    const unsubscribe = onWakeupChange(setWakingUp);
-    return unsubscribe;
   }, []);
 
   const refreshHealth = useCallback(async () => {
     setHealthLoading(true);
-    const data = await fetchHealth();
-    setHealth(data);
-    setHealthLoading(false);
+    try {
+      setHealth(await fetchHealth());
+    } finally {
+      setHealthLoading(false);
+    }
   }, []);
-
-  useEffect(() => {
-    refreshHealth();
-  }, [refreshHealth]);
-
-  useEffect(() => {
-    if (drawerOpen) refreshHealth();
-  }, [drawerOpen, refreshHealth]);
 
   useEffect(() => {
     return () => {
@@ -332,7 +318,6 @@ function App() {
     setLoading(true);
     setError(null);
     setResult(null);
-    setServerStatus(null);
     startProgress();
 
     const slowTimer = setTimeout(() => setSlowRequest(true), 4000);
@@ -340,7 +325,6 @@ function App() {
       const data = await analyzeImage(
         imageFile,
         'How can I treat this skin condition?',
-        (status) => setServerStatus(status),
       );
       setProgress({ step: 3, pct: 100 });
       const scan = toScanRecord(data);
@@ -356,7 +340,6 @@ function App() {
       clearProgressTimers();
       setSlowRequest(false);
       setLoading(false);
-      setServerStatus(null);
       setTimeout(() => setProgress(null), 500);
     }
   }
@@ -473,14 +456,11 @@ function App() {
   const profileActive =
     profile.useInChat &&
     (profile.skinType || profile.concerns.length > 0 || profile.allergies);
-  const showWaking =
-    slowRequest || wakingUp || serverStatus === 'slow';
+  const showWaking = slowRequest;
   const healthLabel =
     health.reachable === true
       ? 'API online'
-      : health.reachable === false
-        ? 'API offline'
-        : 'Checking API';
+      : 'API status';
 
   return (
     <div className="app">
@@ -531,13 +511,7 @@ function App() {
               title="Backend status"
             >
               <span
-                className={`status-dot ${
-                  health.reachable === true
-                    ? 'ok'
-                    : health.reachable === false
-                      ? 'offline'
-                      : 'idle'
-                }`}
+                className={`status-dot ${health.reachable === true ? 'ok' : 'idle'}`}
               />
               <span className="health-label">{healthLabel}</span>
             </button>
@@ -569,18 +543,9 @@ function App() {
             <div className="notice notice-warn waking-banner" role="status">
               <span className="pulse-dot" />
               <div>
-                <strong>Waking up the server...</strong>
-                Free hosting can take about 45 seconds to start. The page will
-                continue when the API answers.
-              </div>
-            </div>
-          )}
-          {health.reachable === false && !showWaking && (
-            <div className="notice notice-danger">
-              <div>
-                <strong>Server not reachable</strong>
-                The API did not answer the health check. You can still view saved
-                scans. Try a scan again in a moment.
+                <strong>Analysis is taking longer than usual.</strong>
+                The server may be starting up. Your scan request is still in
+                progress.
               </div>
             </div>
           )}
@@ -993,6 +958,8 @@ function App() {
           <a
             className="app-download-link"
             href="https://github.com/THE-WISE-GOAT/Derma-Scan/releases/latest/download/DermaScan.AI.apk"
+            target="_blank"
+            rel="noopener noreferrer"
           >
             <svg
               viewBox="0 0 24 24"
@@ -1007,7 +974,7 @@ function App() {
               <path d="m7 10 5 5 5-5" />
               <path d="M5 20h14" />
             </svg>
-            <span>Get the Android app</span>
+            <span>Get the Android App (GitHub)</span>
           </a>
         </div>
       </footer>
