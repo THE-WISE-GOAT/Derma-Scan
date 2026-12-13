@@ -1,5 +1,6 @@
 import 'dart:io';
 
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
 import '../../models/scan_record.dart';
@@ -234,7 +235,7 @@ class _SeverityCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final color = tierColor(record.tier);
+    final color = tierColorOn(context, record.tier);
 
     return SectionCard(
       title: 'Severity',
@@ -284,14 +285,10 @@ class _SeverityCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(999),
-            child: LinearProgressIndicator(
-              value: record.severity.clamp(0, 100) / 100,
-              minHeight: 8,
-              color: color,
-              backgroundColor: color.withValues(alpha: 0.12),
-            ),
+          SeverityBar(
+            score: record.severity,
+            tier: record.tier,
+            showLabels: true,
           ),
         ],
       ),
