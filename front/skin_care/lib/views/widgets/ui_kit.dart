@@ -1,3 +1,4 @@
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
 Future<bool> showConfirmDialog(
@@ -43,7 +44,169 @@ Color tierColor(String tier) {
     case 'moderate':
       return const Color(0xFFD97706);
     default:
-      return const Color(0xFF0F766E);
+      return const Color(0xFF0D9488);
+  }
+}
+
+/// Severity colour with enough contrast on the current background.
+Color tierColorOn(BuildContext context, String tier) {
+  final isDark = Theme.of(context).brightness == Brightness.dark;
+  switch (tier) {
+    case 'high':
+      return isDark ? const Color(0xFFFCA5A5) : const Color(0xFFB91C1C);
+    case 'moderate':
+      return isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309);
+    default:
+      return isDark ? const Color(0xFF2DD4BF) : const Color(0xFF0D9488);
+  }
+}
+
+/// A flat severity bar that stays readable in both themes.
+class SeverityBar extends StatelessWidget {
+  final double score;
+  final String tier;
+  final double height;
+  final bool showLabels;
+
+  const SeverityBar({
+    super.key,
+    required this.score,
+    required this.tier,
+    this.height = 9,
+    this.showLabels = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final color = tierColorOn(context, tier);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(999),
+          child: LinearProgressIndicator(
+            value: score.clamp(0, 100) / 100,
+            minHeight: height,
+            color: color,
+            backgroundColor: color.withValues(alpha: 0.16),
+          ),
+        ),
+        if (showLabels) ...[
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              Text(
+                'Low',
+                style: textTheme.labelSmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+              const Spacer(),
+              Text(
+                'Moderate',
+                style: textTheme.labelSmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+              const Spacer(),
+              Text(
+                'High',
+                style: textTheme.labelSmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Centers page content and caps its width on tablets.
+class ContentWidth extends StatelessWidget {
+  final Widget child;
+  final double maxWidth;
+  final EdgeInsetsGeometry padding;
+
+  const ContentWidth({
+    super.key,
+    required this.child,
+    this.maxWidth = 980,
+    this.padding = const EdgeInsets.fromLTRB(16, 12, 16, 24),
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: maxWidth),
+        child: Padding(padding: padding, child: child),
+      ),
+    );
+  }
+}
+
+/// Soft clinical backdrop: a light gradient with faint circles.
+class MedicalBackdrop extends StatelessWidget {
+  final Widget child;
+
+  const MedicalBackdrop({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: isDark
+              ? const [Color(0xFF0B181A), Color(0xFF081214)]
+              : const [Color(0xFFF1F8F6), Color(0xFFF8FBFA)],
+        ),
+      ),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Positioned(
+            top: -90,
+            right: -70,
+            child: IgnorePointer(
+              child: Container(
+                width: 240,
+                height: 240,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: scheme.primary.withValues(alpha: isDark ? 0.10 : 0.07),
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            bottom: -120,
+            left: -80,
+            child: IgnorePointer(
+              child: Container(
+                width: 280,
+                height: 280,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: scheme.primary.withValues(alpha: isDark ? 0.07 : 0.05),
+                ),
+              ),
+            ),
+          ),
+          child,
+        ],
+      ),
+    );
   }
 }
 
@@ -177,7 +340,7 @@ class SeverityGauge extends StatelessWidget {
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
-    final color = tierColor(tier);
+    final color = tierColorOn(context, tier);
     final value = (score.clamp(0, 100)) / 100;
 
     return SizedBox(
