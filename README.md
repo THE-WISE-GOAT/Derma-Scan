@@ -1,8 +1,22 @@
 # Skin Analysis and Recommendation System
 
+[![Download Android APK](https://img.shields.io/badge/Download-Android%20APK-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/THE-WISE-GOAT/Derma-Scan/releases/latest/download/DermaScan.AI.apk)
+
 An end-to-end AI application that detects visible skin conditions from images and provides recommendations through a chatbot interface using retrieval-augmented generation (RAG).
 
 This project integrates **computer vision, backend APIs, mobile development, and LLM-powered recommendations** into a single deployable system.
+
+## Download & Install (Android)
+
+[Download the latest Android APK](https://github.com/THE-WISE-GOAT/Derma-Scan/releases/latest/download/DermaScan.AI.apk)
+
+If the direct download is unavailable, visit the [latest releases page](https://github.com/THE-WISE-GOAT/Derma-Scan/releases/latest).
+
+1. Download `DermaScan.AI.apk` on your Android device.
+2. Open the downloaded APK.
+3. If prompted, allow installation from unknown sources for the app you're using to install it, then finish installation.
+
+Android 7.0 or later is required. You can also use the [live web app](https://derma-scan.anupguragain.com.np).
 
 ---
 

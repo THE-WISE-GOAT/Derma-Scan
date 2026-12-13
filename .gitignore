@@ -23,4 +23,6 @@ front/web/dist/
 *.pth
 *.bin
 *.sqlite3
+*.apk
+*.aab
 !Back/models/*.pkl
