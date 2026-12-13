@@ -16,6 +16,7 @@ Back/chroma_db/
 Back/venv/
 Back/.venv/
 front/web/dist/
+front/web/.tsupgrader/
 # Model weights are build inputs, not source. Re-add with force when shipping:
 #   git add -f Back/models/skin_trained.onnx Back/models/severity_model_v1.pkl
 *.onnx
