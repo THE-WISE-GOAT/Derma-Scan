@@ -15,6 +15,23 @@ const List<String> _months = [
   'Dec',
 ];
 
+const List<String> monthNames = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+const List<String> weekdayShort = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
 String formatDate(DateTime date) {
   final local = date.toLocal();
   return '${_months[local.month - 1]} ${local.day}, ${local.year}';
@@ -27,6 +44,22 @@ String formatTime(DateTime date) {
 
 String formatDateTime(DateTime date) {
   return '${formatDate(date)} at ${formatTime(date)}';
+}
+
+/// Local date key for daily logs: yyyy-MM-dd.
+String dateKey(DateTime date) {
+  final local = date.toLocal();
+  return '${local.year}-${twoDigits(local.month)}-${twoDigits(local.day)}';
+}
+
+DateTime dateFromKey(String key) {
+  final parts = key.split('-');
+  if (parts.length != 3) return DateTime.now();
+  return DateTime(
+    int.tryParse(parts[0]) ?? 1970,
+    int.tryParse(parts[1]) ?? 1,
+    int.tryParse(parts[2]) ?? 1,
+  );
 }
 
 String relativeDay(DateTime date) {
